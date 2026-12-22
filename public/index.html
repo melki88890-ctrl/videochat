@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OmeChat</title>
+<title>Omee Juegos</title>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#eee; height:100dvh; display:flex; flex-direction:column; }
@@ -33,25 +33,32 @@
   #report { background:#ff3b5c; } #stop { background:#3a3560; }
   input[id=msg] { border-radius:999px; background:#ffffff18; color:#fff; padding:10px 16px; }
   .bar { flex-wrap:wrap; } #form { min-width:220px; }
+  #game { display:none; flex-direction:column; align-items:center; gap:6px; padding:6px; }
+  #game.open { display:flex; }
+  #board { display:grid; grid-template-columns:repeat(3,56px); gap:6px; }
+  #board button { width:56px; height:56px; padding:0; font-size:26px; border-radius:12px; }
+  #board button:disabled { opacity:.8; }
 </style>
 </head>
 <body>
 <div id="gate">
-  <h1>OmeChat</h1>
+  <h1>Omee Juegos</h1>
   <p>Conoce gente nueva en un clic ✨</p>
   <p>Solo para mayores de 18 años. Prohibido mostrar desnudos, acosar o grabar a otros.</p>
   <label><input type="checkbox" id="ok"> Tengo 18 años o más y acepto las reglas</label>
   <button id="enter" disabled>Entrar</button>
 </div>
 
-<div class="brand">OmeChat</div>
+<div class="brand">Omee Juegos</div>
 <div class="videos">
   <video id="remote" autoplay playsinline></video>
   <video id="local" autoplay playsinline muted></video>
 </div>
 <div id="status"></div>
+<div id="game"><div id="turn"></div><div id="board"></div><button id="again">Jugar otra vez</button></div>
 <div id="log"></div>
 <div class="bar">
+  <button id="play">🎮 Tres en raya</button>
   <button id="next">⏭ Siguiente</button>
   <button id="stop">⏹ Parar</button>
   <button id="report" disabled>🚩 Reportar</button>
@@ -74,11 +81,36 @@ function line(who, text) {
   $('log').append(d);
   $('log').scrollTop = $('log').scrollHeight;
 }
+let cells = Array(9).fill(''), me = 'X';
+const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const winner = () => wins.find(([a,b,c]) => cells[a] && cells[a] === cells[b] && cells[a] === cells[c]);
+const turn = () => cells.filter(Boolean).length % 2 ? 'O' : 'X';
+function draw() {
+  const w = winner(), full = cells.every(Boolean);
+  [...$('board').children].forEach((b, i) => {
+    b.textContent = cells[i];
+    b.disabled = !pc || !!w || !!cells[i] || turn() !== me;
+  });
+  $('turn').textContent = !pc ? 'Espera a que alguien se conecte'
+    : w ? (cells[w[0]] === me ? '¡Ganaste! 🎉' : 'Perdiste')
+    : full ? 'Empate' : (turn() === me ? 'Tu turno' : 'Turno del otro') + ' (eres ' + me + ')';
+}
+function newGame() { cells = Array(9).fill(''); draw(); }
+function mark(i) { if (!cells[i] && !winner()) { cells[i] = turn(); draw(); } }
+for (let i = 0; i < 9; i++) {
+  const b = document.createElement('button');
+  b.onclick = () => { socket.emit('game', i); mark(i); };
+  $('board').append(b);
+}
+$('play').onclick = () => { $('game').classList.toggle('open'); draw(); };
+$('again').onclick = () => { if (pc) socket.emit('game', 'new'); newGame(); };
+
 function reset() {
   pc?.close(); pc = null; pending = [];
   $('remote').srcObject = null;
   $('report').disabled = true;
   $('log').textContent = '';
+  newGame();
 }
 function search() { reset(); status('Buscando a alguien...'); socket.emit('find'); }
 
@@ -103,6 +135,8 @@ $('enter').onclick = async () => {
     status('Conectado');
     $('report').disabled = false;
     pc = new RTCPeerConnection(config);
+    me = initiator ? 'X' : 'O';
+    draw();
     stream.getTracks().forEach(t => pc.addTrack(t, stream));
     pc.ontrack = e => $('remote').srcObject = e.streams[0];
     pc.onicecandidate = e => e.candidate && socket.emit('signal', { candidate: e.candidate });
@@ -116,6 +150,11 @@ $('enter').onclick = async () => {
   // las señales se procesan en orden, una por una
   socket.on('signal', data => chain = chain.then(() => handle(data)).catch(console.error));
 
+  socket.on('game', m => {
+    if (m === 'new') return newGame();
+    $('game').classList.add('open');
+    mark(m);
+  });
   socket.on('chat', t => line('Extraño', t));
   socket.on('partner-left', () => search());
 };

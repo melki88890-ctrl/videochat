@@ -50,6 +50,9 @@ io.on('connection', socket => {
   socket.on('find', () => find(socket));
   socket.on('stop', () => leave(socket));
   socket.on('signal', data => relay('signal', data));
+  socket.on('game', m => {
+    if (m === 'new' || (Number.isInteger(m) && m >= 0 && m < 9)) relay('game', m);
+  });
   socket.on('chat', text => {
     if (typeof text === 'string') relay('chat', text.slice(0, 500));
   });
