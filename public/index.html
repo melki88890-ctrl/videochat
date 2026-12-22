@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videochat aleatorio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#eee; height:100dvh; display:flex; flex-direction:column; }
+  .videos { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:6px; min-height:0; }
+  video { width:100%; height:100%; object-fit:cover; background:#000; border-radius:10px; min-height:0; }
+  #local { transform:scaleX(-1); }
+  .bar { display:flex; gap:6px; padding:6px; }
+  button { padding:12px 18px; border:0; border-radius:8px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.4; }
+  #next { background:#2ecc71; } #report { background:#e74c3c; color:#fff; }
+  input { flex:1; min-width:0; padding:10px; border-radius:8px; border:0; }
+  #log { height:110px; overflow-y:auto; padding:0 10px; font-size:14px; }
+  #status { padding:4px 10px; color:#aaa; }
+  #gate { position:fixed; inset:0; background:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:14px; }
+  #gate[hidden] { display:none; }
+  @media (max-width:700px) { .videos { grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>Videochat aleatorio</h1>
+  <p>Solo para mayores de 18 años. Prohibido mostrar desnudos, acosar o grabar a otros.</p>
+  <label><input type="checkbox" id="ok"> Tengo 18 años o más y acepto las reglas</label>
+  <button id="enter" disabled>Entrar</button>
+</div>
+
+<div class="videos">
+  <video id="remote" autoplay playsinline></video>
+  <video id="local" autoplay playsinline muted></video>
+</div>
+<div id="status"></div>
+<div id="log"></div>
+<div class="bar">
+  <button id="next">Siguiente</button>
+  <button id="stop">Parar</button>
+  <button id="report" disabled>Reportar</button>
+  <form id="form" style="display:flex;flex:1;gap:6px">
+    <input id="msg" placeholder="Escribe un mensaje..." maxlength="500" autocomplete="off">
+    <button>Enviar</button>
+  </form>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+let socket, stream, pc, pending = [], chain = Promise.resolve();
+
+const status = t => $('status').textContent = t;
+function line(who, text) {
+  const d = document.createElement('div');
+  d.textContent = who + ': ' + text;   // textContent evita inyección de HTML
+  $('log').append(d);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function reset() {
+  pc?.close(); pc = null; pending = [];
+  $('remote').srcObject = null;
+  $('report').disabled = true;
+  $('log').textContent = '';
+}
+function search() { reset(); status('Buscando a alguien...'); socket.emit('find'); }
+
+$('ok').onchange = e => $('enter').disabled = !e.target.checked;
+
+$('enter').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  } catch {
+    return alert('Necesito permiso de cámara y micrófono.');
+  }
+  $('local').srcObject = stream;
+  $('gate').hidden = true;
+  socket = io();
+
+  socket.on('connect', search);
+  socket.on('connect_error', () => status('No se pudo conectar (o estás bloqueado).'));
+  socket.on('disconnect', () => { reset(); status('Desconectado.'); });
+
+  socket.on('matched', async ({ initiator }) => {
+    reset();
+    status('Conectado');
+    $('report').disabled = false;
+    pc = new RTCPeerConnection(config);
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+    pc.ontrack = e => $('remote').srcObject = e.streams[0];
+    pc.onicecandidate = e => e.candidate && socket.emit('signal', { candidate: e.candidate });
+    if (initiator) {
+      const conn = pc;
+      await conn.setLocalDescription(await conn.createOffer());
+      socket.emit('signal', { sdp: conn.localDescription });
+    }
+  });
+
+  // las señales se procesan en orden, una por una
+  socket.on('signal', data => chain = chain.then(() => handle(data)).catch(console.error));
+
+  socket.on('chat', t => line('Extraño', t));
+  socket.on('partner-left', () => search());
+};
+
+async function handle({ sdp, candidate }) {
+  if (!pc) return;
+  if (sdp) {
+    await pc.setRemoteDescription(sdp);
+    for (const c of pending.splice(0)) await pc.addIceCandidate(c);
+    if (sdp.type === 'offer') {
+      await pc.setLocalDescription(await pc.createAnswer());
+      socket.emit('signal', { sdp: pc.localDescription });
+    }
+  } else if (candidate) {
+    if (pc.remoteDescription) await pc.addIceCandidate(candidate);
+    else pending.push(candidate);
+  }
+}
+
+$('next').onclick = () => socket.connected && search();
+$('stop').onclick = () => { socket.emit('stop'); reset(); status('Detenido. Pulsa Siguiente para buscar.'); };
+$('report').onclick = () => { socket.emit('report'); search(); };
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const t = $('msg').value.trim();
+  if (!t || !pc) return;
+  socket.emit('chat', t); line('Tú', t); $('msg').value = '';
+};
+</script>
+</body>
+</html>
