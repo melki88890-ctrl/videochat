@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Videochat aleatorio</title>
+<title>OmeChat</title>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#eee; height:100dvh; display:flex; flex-direction:column; }
@@ -20,16 +20,31 @@
   #gate { position:fixed; inset:0; background:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:14px; }
   #gate[hidden] { display:none; }
   @media (max-width:700px) { .videos { grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+
+  /* tema */
+  body { background:radial-gradient(circle at 20% 0%,#3b1a6e,#0d0b1f 60%); }
+  .brand { font-size:24px; font-weight:900; text-align:center; padding:8px; background:linear-gradient(90deg,#ff4ecd,#ffb347,#4ee6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #gate { background:radial-gradient(circle at 50% 20%,#5b2a9d,#0d0b1f 70%); }
+  #gate h1 { font-size:clamp(40px,10vw,72px); margin:0; background:linear-gradient(90deg,#ff4ecd,#ffb347,#4ee6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  video { border:2px solid #7c4dff; box-shadow:0 0 18px #7c4dff66; border-radius:18px; }
+  button { border-radius:999px; background:linear-gradient(90deg,#7c4dff,#ff4ecd); color:#fff; transition:transform .15s, filter .15s; }
+  button:not(:disabled):hover { transform:translateY(-2px); filter:brightness(1.15); }
+  #next { background:linear-gradient(90deg,#00c98d,#00b3ff); }
+  #report { background:#ff3b5c; } #stop { background:#3a3560; }
+  input[id=msg] { border-radius:999px; background:#ffffff18; color:#fff; padding:10px 16px; }
+  .bar { flex-wrap:wrap; } #form { min-width:220px; }
 </style>
 </head>
 <body>
 <div id="gate">
-  <h1>Videochat aleatorio</h1>
+  <h1>OmeChat</h1>
+  <p>Conoce gente nueva en un clic ✨</p>
   <p>Solo para mayores de 18 años. Prohibido mostrar desnudos, acosar o grabar a otros.</p>
   <label><input type="checkbox" id="ok"> Tengo 18 años o más y acepto las reglas</label>
   <button id="enter" disabled>Entrar</button>
 </div>
 
+<div class="brand">OmeChat</div>
 <div class="videos">
   <video id="remote" autoplay playsinline></video>
   <video id="local" autoplay playsinline muted></video>
@@ -37,9 +52,9 @@
 <div id="status"></div>
 <div id="log"></div>
 <div class="bar">
-  <button id="next">Siguiente</button>
-  <button id="stop">Parar</button>
-  <button id="report" disabled>Reportar</button>
+  <button id="next">⏭ Siguiente</button>
+  <button id="stop">⏹ Parar</button>
+  <button id="report" disabled>🚩 Reportar</button>
   <form id="form" style="display:flex;flex:1;gap:6px">
     <input id="msg" placeholder="Escribe un mensaje..." maxlength="500" autocomplete="off">
     <button>Enviar</button>
