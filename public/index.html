@@ -39,6 +39,8 @@
   #board button { width:56px; height:56px; padding:0; font-size:26px; border-radius:12px; }
   #board button:disabled { opacity:.8; }
   /* cámara pequeña */
+  #gate { z-index:10; overflow-y:auto; justify-content:safe center; }
+  #preview { flex-shrink:0; }
   .videos, .videos:is(div) { grid-template-columns:1fr; grid-template-rows:1fr; position:relative; }
   #local { position:absolute; right:14px; bottom:14px; width:28%; max-width:180px; height:auto; aspect-ratio:3/4; }
   #preview { width:120px; height:160px; transform:scaleX(-1); }
