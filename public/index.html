@@ -15,6 +15,7 @@
     <input id="name" class="hidden" placeholder="Tu nombre" maxlength="40">
     <input id="password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
     <label id="photoRow" class="hidden filebox">Foto de perfil (opcional)<input id="photo" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+    <p class="notice">Los administradores pueden revisar los chats, fotos y videos.</p>
     <button id="authBtn">Entrar</button>
     <button type="button" id="switch" class="link">Crear una cuenta nueva</button>
     <p class="error" id="authError"></p>
@@ -24,10 +25,12 @@
 <div id="app" class="hidden">
   <aside>
     <header>
-      <button id="meBtn" class="me" title="Mi perfil"></button>
+      <button id="meBtn" class="me" title="Configuración"></button>
       <input id="search" placeholder="Buscar persona">
+      <button id="settingsBtn" title="Configuración" aria-label="Configuración">⚙️</button>
     </header>
     <ul id="users"></ul>
+    <p class="notice side">Los administradores pueden revisar los chats, fotos y videos.</p>
   </aside>
   <section id="chat">
     <div id="empty">Elige una persona para empezar a hablar</div>
@@ -50,7 +53,7 @@
 
 <dialog id="profile">
   <form id="profileForm" class="card">
-    <h2>Mi perfil</h2>
+    <h2>Configuración</h2>
     <input id="pName" maxlength="40" placeholder="Tu nombre">
     <label class="filebox">Cambiar foto<input id="pPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
     <label class="check"><input id="pRemove" type="checkbox"> Quitar mi foto</label>
@@ -58,8 +61,27 @@
     <button type="button" id="pClose" class="link">Cancelar</button>
     <button type="button" id="logout" class="link danger">Cerrar sesión</button>
     <p class="error" id="pError"></p>
+    <hr>
+    <div id="codeRow" class="row">
+      <input id="adminCode" type="password" placeholder="Código de admin" autocomplete="off">
+      <button type="button" id="adminEnter">Entrar</button>
+    </div>
+    <div id="adminRow" class="row hidden">
+      <button type="button" id="adminOpen">Abrir panel de admin</button>
+      <button type="button" id="adminExit" class="link danger">Salir del modo admin</button>
+    </div>
   </form>
 </dialog>
+
+<div id="admin" class="hidden">
+  <header>
+    <button id="adminBack">← Volver</button>
+    <strong id="adminTitle">Panel de admin</strong>
+    <button id="adminLog">Registro</button>
+  </header>
+  <input id="adminSearch" placeholder="Buscar a una persona">
+  <div id="adminBody"></div>
+</div>
 
 <div id="call" class="hidden">
   <video id="remote" autoplay playsinline></video>

@@ -18,4 +18,6 @@ Necesita un hosting que ejecute Node con HTTPS (Render, Railway, un VPS).
 - No hay avisos cuando la web está cerrada.
 - No hay cifrado de extremo a extremo: quien administra el servidor puede leer los datos.
 - Cualquiera que tenga la dirección puede crear una cuenta y ver la lista de usuarios.
+- Modo admin: se activa en Configuración con el valor de la variable `ADMIN_CODE`. Quien lo tenga ve todos los chats.
+  La web lo avisa a los usuarios y guarda un registro de cada chat que se abre.
 - No hay recuperación de contraseña, bloqueo de usuarios ni reportes.

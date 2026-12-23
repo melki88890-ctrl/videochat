@@ -19,7 +19,15 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NO
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, text TEXT, file TEXT, kind TEXT, at INTEGER NOT NULL, seen INTEGER DEFAULT 0);
 `);
+db.exec(`
+CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS admin_log(id INTEGER PRIMARY KEY, admin_id INTEGER NOT NULL, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL, at INTEGER NOT NULL);
+`);
 const q = (sql) => db.prepare(sql);
+
+// El código vive solo en el servidor (variable ADMIN_CODE). Sin él, el modo admin queda apagado.
+const ADMIN_CODE = process.env.ADMIN_CODE || '';
+const hash = (s) => crypto.createHash('sha256').update(s).digest();
 
 // Solo se aceptan formatos de foto y video que no pueden ejecutar código
 const TYPES = {
@@ -52,6 +60,8 @@ const auth = (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: 'Inicia sesión' });
   next();
 };
+const isAdmin = (req) => !!ADMIN_CODE && !!q('SELECT 1 FROM admin_sessions WHERE token=?').get(getCookie(req) || '');
+const adminOnly = (req, res, next) => isAdmin(req) ? next() : res.status(403).json({ error: 'Solo para administradores' });
 const startSession = (req, res, userId) => {
   const token = crypto.randomBytes(32).toString('hex');
   q('INSERT INTO sessions VALUES(?,?)').run(token, userId);
@@ -91,10 +101,39 @@ app.post('/api/login', limit, (req, res) => {
 
 app.post('/api/logout', auth, (req, res) => {
   q('DELETE FROM sessions WHERE token=?').run(getCookie(req));
+  q('DELETE FROM admin_sessions WHERE token=?').run(getCookie(req));
   res.clearCookie('sid').json({ ok: true });
 });
 
-app.get('/api/me', auth, (req, res) => res.json(publicUser(req.user)));
+app.get('/api/me', auth, (req, res) => res.json({ ...publicUser(req.user), admin: isAdmin(req) }));
+
+// ---- Modo administrador ----
+app.post('/api/admin/enter', auth, limit, (req, res) => {
+  if (!ADMIN_CODE) return res.status(503).json({ error: 'El modo admin no está configurado' });
+  if (!crypto.timingSafeEqual(hash(String(req.body.code || '')), hash(ADMIN_CODE))) return res.status(403).json({ error: 'Código incorrecto' });
+  q('INSERT OR IGNORE INTO admin_sessions VALUES(?)').run(getCookie(req));
+  res.json({ ok: true });
+});
+app.post('/api/admin/exit', auth, (req, res) => {
+  q('DELETE FROM admin_sessions WHERE token=?').run(getCookie(req));
+  res.json({ ok: true });
+});
+app.get('/api/admin/users', auth, adminOnly, (req, res) => res.json(q('SELECT * FROM users ORDER BY name').all().map(publicUser)));
+app.get('/api/admin/users/:id/chats', auth, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const ids = q('SELECT DISTINCT CASE WHEN from_id=? THEN to_id ELSE from_id END other FROM messages WHERE from_id=? OR to_id=?').all(id, id, id);
+  res.json(ids.map((r) => publicUser(q('SELECT * FROM users WHERE id=?').get(r.other))));
+});
+app.get('/api/admin/chat/:a/:b', auth, adminOnly, (req, res) => {
+  const a = Number(req.params.a), b = Number(req.params.b);
+  q('INSERT INTO admin_log(admin_id,a_id,b_id,at) VALUES(?,?,?,?)').run(req.user.id, a, b, Date.now());
+  const rows = q('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY id DESC LIMIT 500').all(a, b, b, a);
+  res.json(rows.reverse().map(msgOut));
+});
+app.get('/api/admin/log', auth, adminOnly, (req, res) => res.json(
+  q(`SELECT l.at, x.name admin, a.name a, b.name b FROM admin_log l
+     JOIN users x ON x.id=l.admin_id JOIN users a ON a.id=l.a_id JOIN users b ON b.id=l.b_id ORDER BY l.id DESC LIMIT 100`).all()
+));
 
 app.post('/api/profile', auth, upload.single('avatar'), (req, res) => {
   const f = req.file;
@@ -145,9 +184,11 @@ app.post('/api/messages/:id', auth, upload.single('file'), (req, res) => {
   res.json(msg);
 });
 
-// Las fotos y videos de un chat solo los pueden abrir las dos personas de ese chat
+// Las fotos y videos de un chat solo los abren sus dos participantes y los administradores
 app.get('/media/:file', auth, (req, res) => {
-  const m = q('SELECT file FROM messages WHERE file=? AND (from_id=? OR to_id=?)').get(req.params.file, req.user.id, req.user.id);
+  const m = isAdmin(req)
+    ? q('SELECT file FROM messages WHERE file=?').get(req.params.file)
+    : q('SELECT file FROM messages WHERE file=? AND (from_id=? OR to_id=?)').get(req.params.file, req.user.id, req.user.id);
   if (!m) return res.sendStatus(404);
   res.sendFile(m.file, { root: UPLOADS });
 });

@@ -56,7 +56,8 @@ async function start() {
   await loadUsers();
 }
 
-$('meBtn').onclick = () => { $('pName').value = me.name; $('pPhoto').value = ''; $('pRemove').checked = false; $('pError').textContent = ''; $('profile').showModal(); };
+const openSettings = () => { $('adminCode').value = ''; showAdminRow(); $('pName').value = me.name; $('pPhoto').value = ''; $('pRemove').checked = false; $('pError').textContent = ''; $('profile').showModal(); };
+$('meBtn').onclick = $('settingsBtn').onclick = openSettings;
 $('pClose').onclick = () => $('profile').close();
 $('profileForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -109,15 +110,16 @@ async function openChat(u) {
   const list = await api('/api/messages/' + u.id);
   if (peer.id !== u.id) return;
   $('messages').replaceChildren();
-  list.forEach(addMessage);
+  list.forEach((m) => addMessage(m));
   loadUsers();
 }
 $('back').onclick = () => { $('app').classList.remove('open'); peer = null; renderUsers(); };
-function addMessage(m) {
-  if ($('messages').querySelector(`[data-id="${m.id}"]`)) return;
-  const d = el('div', 'msg' + (m.from === me.id ? ' mine' : ''));
+function addMessage(m, box = $('messages'), mineId = me.id, author) {
+  if (box.querySelector(`[data-id="${m.id}"]`)) return;
+  const d = el('div', 'msg' + (m.from === mineId ? ' mine' : ''));
   d.dataset.id = m.id;
-  const down = () => ($('messages').scrollTop = $('messages').scrollHeight);
+  if (author) d.append(el('strong', '', author));
+  const down = () => (box.scrollTop = box.scrollHeight);
   if (m.file) {
     const media = el(m.kind === 'video' ? 'video' : 'img');
     if (m.kind === 'video') { media.controls = true; media.playsInline = true; media.onloadedmetadata = down; }
@@ -127,7 +129,7 @@ function addMessage(m) {
   }
   if (m.text) d.append(el('div', '', m.text));
   d.append(el('time', '', new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
-  $('messages').append(d);
+  box.append(d);
   down();
 }
 async function sendMessage(body) {
@@ -257,3 +259,71 @@ $('mute').onclick = () => {
 $('cam').onclick = () => { const t = call?.stream?.getVideoTracks()[0]; if (t) t.enabled = !t.enabled; };
 
 start().catch(() => $('auth').classList.remove('hidden'));
+
+// ---- Modo administrador ----
+let adminPeople = [];
+function showAdminRow() {
+  $('codeRow').classList.toggle('hidden', me.admin);
+  $('adminRow').classList.toggle('hidden', !me.admin);
+}
+async function enterAdmin() {
+  try {
+    await api('/api/admin/enter', { json: { code: $('adminCode').value } });
+    me.admin = true; showAdminRow(); openAdmin();
+  } catch (err) { $('pError').textContent = err.message; }
+}
+$('adminEnter').onclick = enterAdmin;
+$('adminCode').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); enterAdmin(); } };
+$('adminExit').onclick = async () => {
+  await api('/api/admin/exit', { method: 'POST' });
+  me.admin = false; showAdminRow(); $('adminBody').replaceChildren();
+};
+function personRow(u, onclick) {
+  const li = el('li'), t = el('div', 'txt');
+  t.append(el('strong', '', u.name), el('small', '', '@' + u.username));
+  li.append(avatar(u), t);
+  li.onclick = onclick;
+  return li;
+}
+let adminGo = null; // vuelve a la pantalla anterior del panel
+function adminScreen(title, back, search, nodes) {
+  adminGo = back;
+  $('adminTitle').textContent = title;
+  $('adminSearch').classList.toggle('hidden', !search);
+  $('adminBody').replaceChildren(...nodes);
+}
+const adminFail = (err) => toast(err.message);
+async function openAdmin() {
+  $('profile').close();
+  $('admin').classList.remove('hidden');
+  $('adminSearch').value = '';
+  try { adminPeople = await api('/api/admin/users'); listPeople(); } catch (err) { adminFail(err); }
+}
+function listPeople() {
+  const s = $('adminSearch').value.toLowerCase();
+  const found = adminPeople.filter((u) => (u.name + ' ' + u.username).toLowerCase().includes(s));
+  adminScreen('Panel de admin', null, true, found.length ? found.map((u) => personRow(u, () => listChats(u))) : [el('p', '', 'No se encontró a nadie')]);
+}
+async function listChats(u) {
+  try {
+    const others = await api('/api/admin/users/' + u.id + '/chats');
+    adminScreen('Chats de ' + u.name, listPeople, false, others.length ? others.map((o) => personRow(o, () => viewChat(u, o))) : [el('p', '', 'No tiene chats todavía')]);
+  } catch (err) { adminFail(err); }
+}
+async function viewChat(a, b) {
+  try {
+    const list = await api('/api/admin/chat/' + a.id + '/' + b.id);
+    adminScreen(a.name + ' y ' + b.name, () => listChats(a), false, []);
+    list.forEach((m) => addMessage(m, $('adminBody'), a.id, m.from === a.id ? a.name : b.name));
+  } catch (err) { adminFail(err); }
+}
+$('adminSearch').oninput = listPeople;
+$('adminLog').onclick = async () => {
+  try {
+    const log = await api('/api/admin/log');
+    adminScreen('Registro de accesos', listPeople, false, log.length
+      ? log.map((l) => el('p', '', `${new Date(l.at).toLocaleString()}: ${l.admin} vio el chat de ${l.a} y ${l.b}`))
+      : [el('p', '', 'Sin accesos todavía')]);
+  } catch (err) { adminFail(err); }
+};
+$('adminBack').onclick = () => (adminGo ? adminGo() : $('admin').classList.add('hidden'));
