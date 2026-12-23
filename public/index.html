@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Charla</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="auth" class="hidden">
+  <form id="authForm" class="card">
+    <h1>Charla</h1>
+    <p id="authSub">Entra para hablar con tu gente</p>
+    <input id="username" placeholder="Usuario" autocomplete="username" required>
+    <input id="name" class="hidden" placeholder="Tu nombre" maxlength="40">
+    <input id="password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <label id="photoRow" class="hidden filebox">Foto de perfil (opcional)<input id="photo" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+    <button id="authBtn">Entrar</button>
+    <button type="button" id="switch" class="link">Crear una cuenta nueva</button>
+    <p class="error" id="authError"></p>
+  </form>
+</main>
+
+<div id="app" class="hidden">
+  <aside>
+    <header>
+      <button id="meBtn" class="me" title="Mi perfil"></button>
+      <input id="search" placeholder="Buscar persona">
+    </header>
+    <ul id="users"></ul>
+  </aside>
+  <section id="chat">
+    <div id="empty">Elige una persona para empezar a hablar</div>
+    <div id="conv" class="hidden">
+      <header>
+        <button id="back" aria-label="Volver">←</button>
+        <div id="peer"></div>
+        <button id="audioCall" title="Llamar">📞</button>
+        <button id="videoCall" title="Videollamada">🎥</button>
+      </header>
+      <div id="messages"></div>
+      <form id="composer">
+        <label class="attach" title="Enviar foto o video">📎<input id="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime"></label>
+        <input id="text" placeholder="Escribe un mensaje" autocomplete="off" maxlength="4000">
+        <button>Enviar</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<dialog id="profile">
+  <form id="profileForm" class="card">
+    <h2>Mi perfil</h2>
+    <input id="pName" maxlength="40" placeholder="Tu nombre">
+    <label class="filebox">Cambiar foto<input id="pPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+    <label class="check"><input id="pRemove" type="checkbox"> Quitar mi foto</label>
+    <button>Guardar</button>
+    <button type="button" id="pClose" class="link">Cancelar</button>
+    <button type="button" id="logout" class="link danger">Cerrar sesión</button>
+    <p class="error" id="pError"></p>
+  </form>
+</dialog>
+
+<div id="call" class="hidden">
+  <video id="remote" autoplay playsinline></video>
+  <video id="local" autoplay playsinline muted></video>
+  <div class="info"><strong id="callName"></strong><span id="callState"></span></div>
+  <div class="controls">
+    <button id="accept" class="ok">Contestar</button>
+    <button id="mute">Silenciar</button>
+    <button id="cam">Cámara</button>
+    <button id="hang" class="bad">Colgar</button>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
